@@ -119,6 +119,7 @@ Configuration required:
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key_here
+GEMINI_GENERATION_MODEL=gemini-flash-lite-latest
 ```
 
 The backend uses `gemini-embedding-001`, 3072 dimensions and the existing default embedding task mode. The model/profile is defined in `backend/src/config/embedding.js`; `GEMINI_EMBEDDING_MODEL` is not an environment override. Changing the model requires an explicit compatibility/migration plan.
@@ -656,6 +657,14 @@ VITE_API_URL=your_backend_url_here
 ```
 
 ## Running Locally
+
+General Chat and RAG use `GEMINI_GENERATION_MODEL` (default: `gemini-flash-lite-latest`).
+This is independent of the existing `gemini-embedding-001` / 3072-dimensional document profile.
+After changing backend configuration, restart or redeploy the backend. Run `npm run diagnose:ai`
+from `backend` to check real chat, embeddings, and grounded generation with synthetic text.
+The diagnostic makes three logical provider calls (with bounded transient retries), can consume API quota,
+and exits nonzero on failure. It does not read uploaded documents or write database records.
+See [the AI repair and verification report](docs/AI_REPAIR_REPORT_2026-12-19.md) for findings and deployment checks.
 
 ### Backend
 
