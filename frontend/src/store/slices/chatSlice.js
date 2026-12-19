@@ -12,7 +12,7 @@ const chatSlice = createSlice({
   reducers: {
     addMessage: (state, action) => {
       state.messages.push({
-        id: Date.now(),
+        id: crypto.randomUUID(),
         ...action.payload,
         timestamp: new Date().toISOString(),
       });

@@ -19,7 +19,7 @@ export async function componentHarness(page, services, search = "", options = {}
   const mocks = {
     react, "react/jsx-runtime": jsxRuntime,
     "react-router-dom": { Link: "Link", useNavigate: () => (...args) => navigations.push(args), useSearchParams: () => [new URLSearchParams(search)], useLocation: () => ({ state: options.locationState }) },
-    "react-redux": { useDispatch: () => (action) => actions.push(action) },
+    "react-redux": { useDispatch: () => (action) => actions.push(action), useSelector: (select) => select(options.reduxState) },
     "react-hot-toast": { default: { success: (value) => toasts.push(["success", value]), error: (value) => toasts.push(["error", value]) } },
     "../utils/constants": { APP_TITLE: "VectorForge" },
     "../utils/validators": validators,
@@ -28,7 +28,8 @@ export async function componentHarness(page, services, search = "", options = {}
     "../components/common/Loader": { default: "Loader" },
     "../services/api": { default: { post: services.exchange } },
     "../services/auth.service": { login: async () => {}, register: async () => {}, forgotPassword: async () => {}, resetPassword: async () => {}, verifyEmail: async () => {}, startOAuth: async () => {}, ...services },
-    "../store/slices/authSlice": { loginSuccess: (payload) => ({ type: "auth/loginSuccess", payload }), logout: () => ({ type: "auth/logout" }) }
+    "../store/slices/authSlice": { loginSuccess: (payload) => ({ type: "auth/loginSuccess", payload }), logout: () => ({ type: "auth/logout" }) },
+    ...options.mocks
   };
   const entries = new Map(Object.entries(options.storage || {}));
   const sessionStorage = { getItem: (key) => entries.get(key) || null, removeItem: (key) => entries.delete(key) };

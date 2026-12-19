@@ -22,6 +22,7 @@ export default function ChatPage() {
   const threshold = useSelector((s) => s.settings.similarityThreshold);
   const [input, setInput] = useState("");
   const bottomRef = useRef(null);
+  const sendingRef = useRef(false);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -29,7 +30,8 @@ export default function ChatPage() {
 
   const sendMessage = async () => {
     const text = input.trim();
-    if (!text) return;
+    if (!text || loading || sendingRef.current) return;
+    sendingRef.current = true;
 
     dispatch(addMessage({ role: "user", content: text }));
     setInput("");
@@ -62,6 +64,7 @@ export default function ChatPage() {
         })
       );
     } finally {
+      sendingRef.current = false;
       dispatch(setChatLoading(false));
     }
   };
@@ -72,20 +75,22 @@ export default function ChatPage() {
         title="AI Assistant"
         description="General chat or RAG mode using uploaded document vectors."
         action={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               variant={mode === "general" ? "primary" : "secondary"}
+              disabled={loading}
               onClick={() => dispatch(setChatMode("general"))}
             >
               General
             </Button>
             <Button
               variant={mode === "rag" ? "primary" : "secondary"}
+              disabled={loading}
               onClick={() => dispatch(setChatMode("rag"))}
             >
               RAG Mode
             </Button>
-            <Button variant="ghost" onClick={() => dispatch(clearChat())}>
+            <Button variant="ghost" disabled={loading} onClick={() => dispatch(clearChat())}>
               <Trash2 size={16} />
               Clear
             </Button>
