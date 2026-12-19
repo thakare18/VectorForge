@@ -21,6 +21,8 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: GEMINI_GENERATION_MODEL
+        value: gemini-flash-lite-latest
       - key: FRONTEND_URL
         sync: false
       - key: BACKEND_URL

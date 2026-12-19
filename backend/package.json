@@ -9,6 +9,7 @@
     "dev": "nodemon src/server.js",
     "test": "node --test test/*.test.js",
     "test:integration": "node --test test/integration/*.test.js",
+    "diagnose:ai": "node src/scripts/checkAI.js",
     "inventory:legacy": "node src/scripts/inventoryLegacy.js"
   },
   "author": "Prathamesh Thakare",
