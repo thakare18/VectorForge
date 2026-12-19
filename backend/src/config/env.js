@@ -16,6 +16,7 @@ const env = cleanEnv(process.env, {
     }),
 
     GEMINI_API_KEY: str(),
+    GEMINI_GENERATION_MODEL: str({ default: "gemini-flash-lite-latest" }),
 
     // UPDATED
     MONGODB_URI: str(),
@@ -85,6 +86,7 @@ const env = cleanEnv(process.env, {
 if (Buffer.byteLength(env.JWT_SECRET, "utf8") < 32) throw new Error("JWT_SECRET must contain at least 32 bytes");
 const production = env.NODE_ENV === "production";
 for (const key of ["GEMINI_API_KEY", "MONGODB_URI", "JWT_SECRET"]) if (!env[key].trim()) throw new Error(key + " is required");
+if (!/^[a-zA-Z0-9._-]+$/.test(env.GEMINI_GENERATION_MODEL)) throw new Error("GEMINI_GENERATION_MODEL must be a model ID");
 if (!/^mongodb(?:\+srv)?:\/\//.test(env.MONGODB_URI)) throw new Error("MONGODB_URI must use a MongoDB scheme");
 const parseUrl = (value, key) => { try { return new URL(value); } catch { throw new Error(key + " is invalid"); } };
 const origin = (value, key) => {

@@ -2,7 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const vm = require("node:vm"), fs = require("node:fs");
 const profile = require("../src/config/embedding");
-function service() {
+function service(config = {}) {
     const calls = [], queue = []; let setup;
     const modelCall = async (kind, options) => { calls.push({ kind, options }); const item = queue.shift(); if (item instanceof Error) throw item; return item; };
     const module = { exports: {} };
@@ -12,7 +12,7 @@ function service() {
             if (name === "@google/genai") return { GoogleGenAI: class {
                 constructor(options) { setup = options; this.models = { generateContent: (p) => modelCall("generation", p), embedContent: (p) => modelCall("embedding", p) }; }
             } };
-            if (name === "../config/env") return { GEMINI_API_KEY: "synthetic-only" };
+            if (name === "../config/env") return { GEMINI_API_KEY: "synthetic-only", ...config };
             if (name === "../config/embedding") return profile;
             if (name === "../validators/vector.contract") return require("../src/validators/vector.contract");
             if (name === "node:timers/promises") return { setTimeout: async () => {} };
@@ -45,6 +45,24 @@ test("bounded retries handle transient failures only and never return provider d
     const controller = new AbortController(); controller.abort();
     await assert.rejects(s.api.generateResponse("prompt", { signal: controller.signal }));
     assert.equal(s.calls.length, 5);
+});
+test("generation model is configurable for both chat and RAG without changing embeddings", async () => {
+    const s = service({ GEMINI_GENERATION_MODEL: "custom-generation" });
+    s.queue.push(completed(), completed());
+    await s.api.generateResponse("hi"); await s.api.generateAnswer("context", "question");
+    assert.ok(s.calls.every((c) => c.options.model === "custom-generation"));
+    const defaults = service(); defaults.queue.push(completed()); await defaults.api.generateResponse("hi");
+    assert.equal(defaults.calls[0].options.model, "gemini-flash-lite-latest");
+});
+test("provider failures retain actionable categories without leaking secrets; timeouts retry", async () => {
+    for (const [status, code, expected] of [[403, "AI_CONFIGURATION_ERROR", 503], [404, "AI_CONFIGURATION_ERROR", 503],
+        [429, "AI_QUOTA_EXCEEDED", 429], [504, "AI_TIMEOUT", 504], [503, "AI_UNAVAILABLE", 503]]) {
+        const s = service();
+        s.queue.push(...Array.from({ length: 2 }, () => Object.assign(new Error("private key and prompt"), { status })));
+        await assert.rejects(s.api.generateResponse("hi"), (e) => e.code === code && e.status === expected && !/private/.test(e.message));
+    }
+    const s = service(); s.queue.push(Object.assign(new Error("timeout"), { name: "TimeoutError" }), completed());
+    assert.equal(await s.api.generateResponse("hi"), "Answer"); assert.equal(s.calls.length, 2);
 });
 test("empty, blocked, truncated, malformed and tool-producing generation never reports success", async () => {
     const s = service();

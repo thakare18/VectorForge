@@ -46,6 +46,20 @@ beforeEach(() => {
 });
 const upload = (options = {}) => ingestDocument({ userId: "alice", text: "synthetic evidence ".repeat(50), fileName: "fixture.pdf", ...options });
 
+test("AI controller returns safe actionable provider errors and keeps storage errors separate", async () => {
+    const provider = require.cache[aiPath].exports, original = provider.generateResponse;
+    // Controller captured the function at load time; use a fresh module with injected failures.
+    const filename = require.resolve("../src/controllers/ai.controller"), cached = require.cache[filename];
+    try {
+        for (const [code, status] of [["AI_TIMEOUT", 504], ["AI_QUOTA_EXCEEDED", 429], ["AI_CONFIGURATION_ERROR", 503], ["AI_CONTENT_BLOCKED", 422]]) {
+            provider.generateResponse = async () => { throw Object.assign(new Error("private provider detail"), { code }); };
+            delete require.cache[filename];
+            const res = response(); await require(filename).chat({ body: { prompt: "hi" } }, res);
+            assert.equal(res.code, status); assert.equal(res.data.code, code); assert.doesNotMatch(res.data.message, /private/);
+        }
+    } finally { provider.generateResponse = original; require.cache[filename] = cached; }
+});
+
 test("chunking bounds and empty/scanned PDFs reject before paid embeddings", async () => {
     assert.deepEqual(createChunks("abcdef", 4, 1), ["abcd", "def"]);
     for (const args of [["x", 0, 0], ["x", 5, 5], ["x", 5, -1]]) assert.throws(() => createChunks(...args));
@@ -154,7 +168,7 @@ test("PDF-to-RAG pipeline retrieves fresh persisted owner chunks with the unchan
     await upload({ text: "Alice evidence only" }); await upload({ userId: "bob", text: "Bob private evidence" });
     const res = response(); await ai.ragChat({ user: { _id: "alice" }, body: { question: "What evidence?", userId: "bob" } }, res);
     assert.equal(res.code, 200); assert.equal(res.data.answer, "Grounded answer");
-    assert.equal(contextSeen, "Alice evidence only"); assert.equal(res.data.similarityThreshold, 0.6);
+    assert.equal(JSON.parse(contextSeen)[0].text, "Alice evidence only"); assert.equal(res.data.similarityThreshold, 0.6);
     assert.equal(res.data.retrievedChunks, 1); assert.ok(res.data.sources[0].id.startsWith("doc:"));
 });
 test("RAG handles empty retrieval, unknown provenance, empty output and explicit thresholds truthfully", async () => {

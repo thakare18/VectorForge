@@ -342,13 +342,22 @@ test("AI rejects unauthenticated requests before quota use; authenticated reques
     assert.equal((await request("/api/ai/embed", { text: {} }, { Authorization: "Bearer " + signToken(user) })).status, 400);
     assert.equal(aiCalls, 1);
 });
+test("RAG preflight avoids AI quota use for empty or incompatible collections", async () => {
+    const user = await localUser(), headers = { Authorization: "Bearer " + signToken(user) };
+    const empty = await request("/api/ai/rag", { question: "hello" }, headers);
+    assert.equal(empty.status, 200); assert.equal(empty.data.retrievedChunks, 0); assert.match(empty.data.answer, /Upload a PDF/);
+    assert.equal(aiCalls, 0);
+    vectorRecords.push({ vectorId: "old", userId: user._id, values: [1, 0], embeddingModel: "legacy", metadata: { text: "old" } });
+    assert.equal((await request("/api/ai/rag", { question: "hello" }, headers)).status, 409);
+    assert.equal(aiCalls, 0); assert.equal(vectorRecords.length, 1);
+});
 test("RAG ignores attacker-supplied userId and retrieves only authenticated owner's persisted documents", async () => {
     const alice = await localUser(); const bob = await User.create({ email: "bob@example.test" });
     vectorRecords.push({ vectorId: "alice-private", userId: alice._id, values: embedding(), embeddingModel: "gemini-embedding-001", metadata: { text: "Alice private document" } },
         { vectorId: "bob-private", userId: bob._id, values: embedding(), embeddingModel: "gemini-embedding-001", metadata: { text: "Bob private document" } });
     const result = await request("/api/ai/rag", { question: "test", userId: bob._id }, { Authorization: "Bearer " + signToken(alice) });
     assert.equal(result.status, 200); assert.deepEqual(result.data.sources.map((s) => s.id), ["alice-private"]);
-    assert.equal(receivedContext, "Alice private document");
+    assert.equal(JSON.parse(receivedContext)[0].text, "Alice private document");
     const deniedDelete = await request("/api/vectors/bob-private", undefined, { Authorization: "Bearer " + signToken(alice) }, "DELETE");
     assert.equal(deniedDelete.status, 404); assert.ok(vectorRecords.some((v) => v.vectorId === "bob-private"));
 });
