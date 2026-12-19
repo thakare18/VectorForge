@@ -3,3 +3,7 @@
 !**/.env.example
 **/node_modules/
 backend/uploads/
+
+# Keep local Markdown reports out of Git; retain the project README.
+*.md
+!/README.md
